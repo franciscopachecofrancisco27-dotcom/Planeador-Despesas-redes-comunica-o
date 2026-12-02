@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Planeador de Despesas Mensais</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--text:#1b1f24;--muted:#656d76;--line:#d8dce1;--accent:#2f6fed;--ok:#1a9d5b;--bad:#d64545;--warn:#d9901a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1116;--card:#161b22;--text:#e6e9ee;--muted:#8b949e;--line:#2a313a;--accent:#6ea0ff;--ok:#3ec787;--bad:#ff7070;--warn:#f2b04e;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1116;--card:#161b22;--text:#e6e9ee;--muted:#8b949e;--line:#2a313a;--accent:#6ea0ff;--ok:#3ec787;--bad:#ff7070;--warn:#f2b04e;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:1.25rem}
+main{max-width:900px;margin:0 auto;padding:20px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{margin:0 0 12px;font-size:1rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--bg);border-radius:10px;padding:12px}
+.kpi small{color:var(--muted);display:block}
+.kpi b{font-size:1.35rem}
+input,select,button{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+label{display:grid;gap:4px;font-size:.85rem;color:var(--muted)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;align-items:end}
+.bar{height:12px;background:var(--bg);border-radius:6px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--ok);transition:width .3s}
+.cat{display:grid;grid-template-columns:110px 1fr 90px;gap:10px;align-items:center;margin:8px 0;font-size:.9rem}
+.cat .bar{margin:0}.cat .bar i{background:var(--accent)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:480px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;font-size:.85rem}
+td.v{text-align:right;font-variant-numeric:tabular-nums}
+.del{padding:2px 8px;color:var(--bad)}
+.empty{color:var(--muted);text-align:center;padding:20px}
+.neg{color:var(--bad)}.pos{color:var(--ok)}
+</style>
+</head>
+<body>
+<header>
+  <h1>💶 Planeador de Despesas</h1>
+  <div style="display:flex;gap:8px">
+    <input type="month" id="month" aria-label="Mês">
+    <button id="theme">🌓</button>
+  </div>
+</header>
+<main>
+  <section class="card">
+    <h2>Resumo do mês</h2>
+    <div class="form" style="margin-bottom:14px">
+      <label>Rendimento (€)<input type="number" id="income" min="0" step="0.01" placeholder="0,00"></label>
+      <label>Orçamento de despesas (€)<input type="number" id="budget" min="0" step="0.01" placeholder="0,00"></label>
+    </div>
+    <div class="grid">
+      <div class="kpi"><small>Gasto</small><b id="spent">0,00 €</b></div>
+      <div class="kpi"><small>Restante do orçamento</small><b id="left">0,00 €</b></div>
+      <div class="kpi"><small>Poupança prevista</small><b id="save">0,00 €</b></div>
+    </div>
+    <div class="bar"><i id="prog" style="width:0"></i></div>
+    <small id="msg" style="color:var(--muted)"></small>
+  </section>
+
+  <section class="card">
+    <h2>Nova despesa</h2>
+    <div class="form">
+      <label>Descrição<input id="desc" placeholder="Ex.: Supermercado"></label>
+      <label>Categoria
+        <select id="cat">
+          <option>Habitação</option><option>Alimentação</option><option>Transportes</option>
+          <option>Saúde</option><option>Lazer</option><option>Subscrições</option><option>Outros</option>
+        </select>
+      </label>
+      <label>Valor (€)<input type="number" id="amt" min="0" step="0.01"></label>
+      <label>Data<input type="date" id="date"></label>
+      <button class="primary" id="add">Adicionar</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Por categoria</h2>
+    <div id="cats"></div>
+  </section>
+
+  <section class="card">
+    <h2>Despesas do mês</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th style="text-align:right">Valor</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div style="margin-top:12px"><button id="csv">⬇ Exportar CSV</button></div>
+  </section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const eur=n=>n.toLocaleString("pt-PT",{style:"currency",currency:"EUR"});
+let state={expenses:[],plans:{}};
+try{const s=JSON.parse(localStorage.getItem("despesas-v1"));if(s&&s.expenses)state=s}catch(e){}
+function save(){try{localStorage.setItem("despesas-v1",JSON.stringify(state))}catch(e){}}
+const today=new Date().toISOString().slice(0,10);
+$("month").value=today.slice(0,7);$("date").value=today;
+const m=()=>$("month").value;
+const plan=()=>state.plans[m()]||(state.plans[m()]={income:0,budget:0});
+
+function render(){
+  const p=plan(),list=state.expenses.filter(e=>e.date.startsWith(m())).sort((a,b)=>b.date.localeCompare(a.date));
+  $("income").value=p.income||"";$("budget").value=p.budget||"";
+  const spent=list.reduce((s,e)=>s+e.amt,0),left=p.budget-spent,sv=p.income-spent;
+  $("spent").textContent=eur(spent);
+  $("left").textContent=eur(left);$("left").className=left<0?"neg":"";
+  $("save").textContent=eur(sv);$("save").className=sv<0?"neg":"pos";
+  const pct=p.budget>0?Math.min(100,spent/p.budget*100):0;
+  const pr=$("prog");pr.style.width=pct+"%";
+  pr.style.background=pct>=100?"var(--bad)":pct>=80?"var(--warn)":"var(--ok)";
+  $("msg").textContent=p.budget>0?`${pct.toFixed(0)}% do orçamento utilizado`+(spent>p.budget?" — orçamento ultrapassado!":""):"Define um orçamento para acompanhares o progresso.";
+  const by={};list.forEach(e=>by[e.cat]=(by[e.cat]||0)+e.amt);
+  const ent=Object.entries(by).sort((a,b)=>b[1]-a[1]);
+  $("cats").innerHTML=ent.length?ent.map(([c,v])=>`<div class="cat"><span>${c}</span><div class="bar"><i style="width:${v/spent*100}%"></i></div><span style="text-align:right">${eur(v)}</span></div>`).join(""):'<div class="empty">Sem dados.</div>';
+  $("rows").innerHTML=list.length?list.map(e=>`<tr><td>${e.date.split("-").reverse().join("/")}</td><td></td><td>${e.cat}</td><td class="v">${eur(e.amt)}</td><td><button class="del" data-id="${e.id}" aria-label="Apagar">✕</button></td></tr>`).join(""):'<tr><td colspan="5" class="empty">Ainda não há despesas neste mês.</td></tr>';
+  [...$("rows").querySelectorAll("tr")].forEach((tr,i)=>{if(list[i]&&tr.children[1])tr.children[1].textContent=list[i].desc});
+  $("rows").querySelectorAll(".del").forEach(b=>b.onclick=()=>{state.expenses=state.expenses.filter(e=>e.id!==b.dataset.id);save();render()});
+}
+$("month").onchange=render;
+$("income").oninput=()=>{plan().income=parseFloat($("income").value)||0;save();renderKpisOnly()};
+$("budget").oninput=()=>{plan().budget=parseFloat($("budget").value)||0;save();renderKpisOnly()};
+function renderKpisOnly(){const a=document.activeElement;render();a&&a.focus&&a.focus()}
+$("add").onclick=()=>{
+  const desc=$("desc").value.trim(),amt=parseFloat($("amt").value),date=$("date").value;
+  if(!desc||!(amt>0)||!date){alert("Preenche descrição, valor e data.");return}
+  state.expenses.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),desc,cat:$("cat").value,amt,date});
+  $("desc").value="";$("amt").value="";
+  if(!date.startsWith(m()))$("month").value=date.slice(0,7);
+  save();render();
+};
+$("csv").onclick=()=>{
+  const list=state.expenses.filter(e=>e.date.startsWith(m()));
+  const csv="data,descricao,categoria,valor\n"+list.map(e=>[e.date,'"'+e.desc.replace(/"/g,'""')+'"',e.cat,e.amt].join(",")).join("\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=`despesas-${m()}.csv`;a.click();
+};
+$("theme").onclick=()=>{const d=document.documentElement;d.dataset.theme=getComputedStyle(d).colorScheme==="dark"?"light":"dark"};
+render();
+</script>
+</body>
+</html>
